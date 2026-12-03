@@ -97,6 +97,9 @@ func (p *Plugin) handleAuthParse(raw []byte) (any, error) {
 	}
 	id := firstNonEmpty(payload.UID, payload.AccountID, "local")
 	auth := authData(id, payload.DisplayName, payload.KeySource, req.RawJSON)
+	if trimmed := strings.TrimSpace(req.FileName); trimmed != "" {
+		auth.FileName = trimmed
+	}
 	auth.NextRefreshAfter = nextRefreshAfter(payload)
 	if note := noteFromJSON(req.RawJSON); note != "" {
 		if auth.Metadata == nil {
@@ -258,6 +261,7 @@ func authData(id, display, source string, storage []byte) pluginapi.AuthData {
 	return pluginapi.AuthData{
 		Provider:    PluginID,
 		ID:          id,
+		FileName:    "xiaoyiwork-" + id + ".json",
 		Label:       PluginName + " (" + name + ")",
 		StorageJSON: storage,
 		Metadata: map[string]any{

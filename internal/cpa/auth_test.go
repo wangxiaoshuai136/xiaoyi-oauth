@@ -102,6 +102,9 @@ func TestNoteFromJSON(t *testing.T) {
 
 func TestPreserveHostAuthFields(t *testing.T) {
 	auth := authData("3500", "温保禄", "oauth", []byte(`{}`))
+	if auth.FileName != "xiaoyiwork-3500.json" {
+		t.Fatalf("auth FileName must be a .json file name: %q", auth.FileName)
+	}
 	metadata := map[string]any{"note": "小艺", "host_only": "keep"}
 	attributes := map[string]string{"note": "小艺", "oauth_provider": "should-not-override"}
 	preserveHostAuthFields(&auth, metadata, attributes)
