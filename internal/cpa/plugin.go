@@ -23,7 +23,7 @@ const (
 	// UI appends " OAuth" to it, so it must not repeat the suffix.
 	AuthEntryName = "Xiaoyi"
 	// Version is the plugin release version.
-	Version = "0.6.17"
+	Version = "0.6.18"
 
 	authFileName = "xiaoyiwork-local.json"
 )
@@ -179,7 +179,7 @@ func (p *Plugin) handleRegister(raw []byte) (any, error) {
 		Metadata: pluginapi.Metadata{
 			Name:             PluginName,
 			Version:          Version,
-			Author:           "WenPaul",
+			Author:           "wangxiaoshuai136",
 			GitHubRepository: "https://github.com/wangxiaoshuai136/xiaoyi-oauth",
 			Logo:             "https://raw.githubusercontent.com/wangxiaoshuai136/xiaoyi-oauth/main/icon.png",
 			ConfigFields: []pluginapi.ConfigField{
