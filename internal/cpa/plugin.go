@@ -22,11 +22,12 @@ const (
 	// AuthEntryName is the OAuth provider entry shown on the sign-in card. The
 	// UI appends " OAuth" to it, so it must not repeat the suffix.
 	AuthEntryName = "Xiaoyi"
-	// Version is the plugin release version.
-	Version = "0.6.19"
 
 	authFileName = "xiaoyiwork-local.json"
 )
+
+// Version 是插件发布版本号，支持编译期通过 -ldflags -X 注入覆盖。
+var Version = "0.6.20"
 
 // HostCallFunc invokes a host callback and returns its raw JSON envelope.
 type HostCallFunc func(method string, payload []byte) ([]byte, error)

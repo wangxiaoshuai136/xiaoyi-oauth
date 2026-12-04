@@ -1,19 +1,21 @@
 {
   "id": "xiaoyiwork",
   "name": "Xiaoyi OAuth",
-  "description": "Xiaoyi OAuth: sign in with a Huawei account (no XiaoyiWork desktop app needed), call Xiaoyi cloud models directly, and see AI points/plan quota. Windows only; PKCE OAuth + encrypted credential storage.",
-  "author": "WenPaul",
-  "version": "0.6.19",
+  "description": "Sign in with a Huawei account and use Xiaoyi cloud models directly in CLIProxyAPI. Shows AI points and plan quota, supports streaming and tool calls, and ships macOS, Linux, and Windows builds (amd64 and arm64).",
+  "author": "wangxiaoshuai136",
+  "version": "0.6.20",
+  "repository": "https://github.com/wangxiaoshuai136/xiaoyi-oauth",
+  "logo": "https://raw.githubusercontent.com/wangxiaoshuai136/xiaoyi-oauth/main/icon.png",
+  "homepage": "https://github.com/wangxiaoshuai136/xiaoyi-oauth",
   "license": "MIT",
   "tags": [
     "Provider",
     "Executor",
-    "Local",
-    "XiaoyiWork"
+    "OAuth"
   ],
   "locales": {
     "zh-CN": {
-      "description": "直接用华为账号登录（无需安装小艺Work），直连小艺云端模型接口；显示 AI 积分/会员额度，自动续期，重写标准 OpenAI 流式分帧与 [DONE]，合并工具调用，支持 low/medium/high 思考档位。"
+      "description": "直接用华为账号登录（无需安装小艺Work），支持小艺云端模型、流式输出、工具调用、AI 积分与套餐额度显示；提供 macOS、Linux 与 Windows 的 amd64 和 arm64 安装包。"
     }
   }
 }

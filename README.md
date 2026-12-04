@@ -10,7 +10,7 @@
   <a href="https://github.com/wangxiaoshuai136/xiaoyi-oauth/releases"><img src="https://img.shields.io/github/v/release/wangxiaoshuai136/xiaoyi-oauth?label=release" alt="Release"></a>
   <a href="https://github.com/wangxiaoshuai136/xiaoyi-oauth/actions/workflows/release.yml"><img src="https://github.com/wangxiaoshuai136/xiaoyi-oauth/actions/workflows/release.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/CLIProxyAPI-v8.1.1%2B-4f46e5" alt="CLIProxyAPI v8.1.1+">
-  <img src="https://img.shields.io/badge/platform-Windows%20amd64-0078d4" alt="Windows amd64">
+  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows%20(amd64%20%26%20arm64)-0078d4" alt="macOS | Linux | Windows (amd64 & arm64)">
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license">
 </p>
 
@@ -67,7 +67,7 @@ Xiaoyi OAuth 给 CLIProxyAPI（CPA）增加 `xiaoyiwork` 供应商：用华为�
 
 ## 安装
 
-1. 把 `xiaoyiwork-v0.6.10.dll` 放到 `<EasyCLIProxyAPI 目录>\cpa-core\plugins\windows\amd64\`。
+1. 从 [Releases](https://github.com/wangxiaoshuai136/xiaoyi-oauth/releases) 下载对应系统与架构的压缩包（支持 `darwin` / `linux` / `windows` 的 `amd64` 与 `arm64`），解压动态库放到 `<EasyCLIProxyAPI 目录>/cpa-core/plugins/<os>/<arch>/`（或在插件商店一键安装）。
 2. 在 `cpa-core\config.yaml` 的 `plugins.configs` 下启用：
 
 ```yaml

@@ -5,7 +5,6 @@ package xiaoyi
 import (
 	"crypto/aes"
 	"crypto/cipher"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -219,23 +218,4 @@ func readRegistryStringRoot(root syscall.Handle, path, value string) (string, er
 	default:
 		return "", fmt.Errorf("注册表值类型 %d 不受支持", valueType)
 	}
-}
-
-func decodeBase64(text string) ([]byte, error) {
-	text = strings.TrimSpace(text)
-	encodings := []*base64.Encoding{
-		base64.StdEncoding,
-		base64.RawStdEncoding,
-		base64.URLEncoding,
-		base64.RawURLEncoding,
-	}
-	var lastErr error
-	for _, enc := range encodings {
-		if raw, err := enc.DecodeString(text); err == nil {
-			return raw, nil
-		} else {
-			lastErr = err
-		}
-	}
-	return nil, lastErr
 }

@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v0.1.0)"
+        description: "Release tag (e.g. v0.6.20)"
         required: false
 
 permissions:
@@ -16,11 +16,23 @@ permissions:
 
 env:
   PLUGIN_ID: xiaoyiwork
+  LLVM_MINGW_VERSION: "20261117"
 
 jobs:
   build:
-    name: Build Windows DLL
-    runs-on: ubuntu-latest
+    name: Build (${{ matrix.goos }}/${{ matrix.goarch }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { goos: darwin, goarch: amd64, os: macos-15-intel, ext: .dylib }
+          - { goos: darwin, goarch: arm64, os: macos-15-intel, ext: .dylib }
+          - { goos: linux, goarch: amd64, os: ubuntu-24.04, ext: .so }
+          - { goos: linux, goarch: arm64, os: ubuntu-24.04, ext: .so }
+          - { goos: windows, goarch: amd64, os: ubuntu-24.04, ext: .dll }
+          - { goos: windows, goarch: arm64, os: ubuntu-24.04, ext: .dll }
+
     steps:
       - uses: actions/checkout@v4
 
@@ -29,10 +41,20 @@ jobs:
           go-version-file: go.mod
           check-latest: true
 
-      - name: Install cross toolchain
+      - name: Install Linux cross toolchains
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-mingw-w64-x86-64 zip
+          sudo apt-get install -y gcc-aarch64-linux-gnu gcc-mingw-w64-x86-64 zip xz-utils
+
+      - name: Install llvm-mingw for windows/arm64
+        if: matrix.goos == 'windows' && matrix.goarch == 'arm64'
+        run: |
+          curl -fsSL -o /tmp/llvm-mingw.tar.xz \
+            "https://github.com/mstorsjo/llvm-mingw/releases/download/${LLVM_MINGW_VERSION}/llvm-mingw-${LLVM_MINGW_VERSION}-ucrt-ubuntu-22.04-x86_64.tar.xz"
+          sudo mkdir -p /opt/llvm-mingw
+          sudo tar -xJf /tmp/llvm-mingw.tar.xz -C /opt/llvm-mingw --strip-components=1
+          echo "/opt/llvm-mingw/bin" >> "$GITHUB_PATH"
 
       - name: Determine version
         id: ver
@@ -46,27 +68,51 @@ jobs:
           echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
-      - name: Test
+      - name: Test native targets
+        if: (matrix.goos == 'darwin' && matrix.goarch == 'amd64') || (matrix.goos == 'linux' && matrix.goarch == 'amd64')
         run: go test ./internal/...
 
-      - name: Build DLL
+      - name: Build dynamic library & package zip
+        shell: bash
         env:
-          CGO_ENABLED: "1"
-          GOOS: windows
-          GOARCH: amd64
-          GOAMD64: v1
-          CC: x86_64-w64-mingw32-gcc
-          CGO_CFLAGS: "-march=x86-64"
+          PLUGIN_VERSION: ${{ steps.ver.outputs.version }}
         run: |
+          set -euo pipefail
           mkdir -p out
-          go build -buildmode=c-shared -trimpath -ldflags "-s -w" \
-            -o "out/${PLUGIN_ID}-v${{ steps.ver.outputs.version }}.dll" ./cmd/xiaoyiwork-plugin
-          (cd out && zip -j "../${PLUGIN_ID}_${{ steps.ver.outputs.version }}_windows_amd64.zip" *.dll)
+          LIB_NAME="${PLUGIN_ID}${{ matrix.ext }}"
+          ZIP_NAME="${PLUGIN_ID}_${PLUGIN_VERSION}_${{ matrix.goos }}_${{ matrix.goarch }}.zip"
+          export CGO_ENABLED=1 GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }}
+          if [ "${{ matrix.goos }}" = "darwin" ]; then
+            export MACOSX_DEPLOYMENT_TARGET="13.0"
+            ARCH=${{ matrix.goarch == 'amd64' && 'x86_64' || 'arm64' }}
+            if [ "${{ matrix.goarch }}" = "arm64" ]; then
+              WRAPPER="${RUNNER_TEMP}/clang-arm64"
+              printf '#!/bin/sh\nexec clang -arch arm64 "$@"\n' > "$WRAPPER"
+              chmod +x "$WRAPPER"
+              export CC="$WRAPPER"
+            fi
+            export CGO_CFLAGS="-O2 -mmacosx-version-min=13.0 -arch ${ARCH}"
+            export CGO_LDFLAGS="-mmacosx-version-min=13.0 -arch ${ARCH}"
+          elif [ "${{ matrix.goos }}" = "linux" ] && [ "${{ matrix.goarch }}" = "arm64" ]; then
+            export CC="aarch64-linux-gnu-gcc"
+          elif [ "${{ matrix.goos }}" = "windows" ] && [ "${{ matrix.goarch }}" = "amd64" ]; then
+            export GOAMD64="v1"
+            export CC="x86_64-w64-mingw32-gcc"
+            export CGO_CFLAGS="-march=x86-64"
+          elif [ "${{ matrix.goos }}" = "windows" ] && [ "${{ matrix.goarch }}" = "arm64" ]; then
+            export CC="aarch64-w64-mingw32-gcc"
+          fi
+          go build -buildmode=c-shared -trimpath \
+            -ldflags="-s -w -X github.com/wangxiaoshuai136/xiaoyi-oauth/internal/cpa.Version=${PLUGIN_VERSION}" \
+            -o "out/${LIB_NAME}" ./cmd/xiaoyiwork-plugin
+          (cd out && zip -j "../${ZIP_NAME}" "${LIB_NAME}")
+          rm -f out/*.h
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.PLUGIN_ID }}-windows-amd64
-          path: "${{ env.PLUGIN_ID }}_*_windows_amd64.zip"
+          name: ${{ env.PLUGIN_ID }}-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: "${{ env.PLUGIN_ID }}_*_${{ matrix.goos }}_${{ matrix.goarch }}.zip"
+          if-no-files-found: error
 
   release:
     name: Publish release
@@ -74,6 +120,8 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
@@ -83,10 +131,27 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cd artifacts
-          sha256sum *.zip > checksums.txt
+          set -euo pipefail
           TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          awk -v version="${TAG#v}" '
+            /^## / {
+              if (found) exit
+              heading = $2
+              sub(/^v/, "", heading)
+              found = heading == version
+              next
+            }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          if ! grep -q '[^[:space:]]' release-notes.md; then
+            printf 'No CHANGELOG.md entry for %s\n' "$TAG" >&2
+            exit 1
+          fi
+          cd artifacts
+          test "$(ls *.zip 2>/dev/null | wc -l)" -eq 6
+          sha256sum *.zip | sort -k2 > checksums.txt
           gh release upload "$TAG" *.zip checksums.txt --clobber -R "${{ github.repository }}" || \
-          gh release create "$TAG" *.zip checksums.txt --title "$TAG - Xiaoyi OAuth plugin" \
-            --notes "ECPA native plugin that turns the signed-in XiaoyiWork desktop app into a login credential (Windows)." \
+          gh release create "$TAG" *.zip checksums.txt --title "$TAG - Xiaoyi OAuth" \
+            --notes-file ../release-notes.md \
             -R "${{ github.repository }}"
+          gh release edit "$TAG" --title "$TAG - Xiaoyi OAuth" --notes-file ../release-notes.md -R "${{ github.repository }}"
