@@ -103,7 +103,7 @@ func buildQuotaResponse(body []byte) pluginapi.QuotaFetchResponse {
 		value float64
 		total float64
 	}{
-		{"免费额度", freePoints, freeTotal},
+		{"月度免费额度", freePoints, freeTotal},
 		{"赠送积分", giftPoints, giftPoints},
 		{"购买积分", purchasedPoints, purchasedPoints},
 		{"会员积分", memberPoints, memberPoints},
@@ -111,13 +111,11 @@ func buildQuotaResponse(body []byte) pluginapi.QuotaFetchResponse {
 	}
 	resp := pluginapi.QuotaFetchResponse{
 		Subscription: &pluginapi.QuotaSubscription{Plan: plan, TierName: tier, TierID: tier},
-		Summary: []pluginapi.QuotaMetric{
-			{Key: "ai_points", Label: "总积分", Value: points, Unit: "积分", Format: "number"},
-		},
 	}
 	var buckets []pluginapi.QuotaBucket
-	now := time.Now()
-	nextMonth := time.Date(now.Year(), now.Month()+1, 1, 0, 0, 0, 0, now.Location())
+	cstZone := time.FixedZone("CST", 8*3600)
+	now := time.Now().In(cstZone)
+	nextMonth := time.Date(now.Year(), now.Month()+1, 1, 0, 0, 0, 0, cstZone)
 	for _, item := range counts {
 		if points > 0 && item.value <= 0 {
 			continue
@@ -141,7 +139,7 @@ func buildQuotaResponse(body []byte) pluginapi.QuotaFetchResponse {
 			desc += " · 有效期至 " + expire
 		}
 		resetTime := ""
-		if item.name == "免费额度" {
+		if item.name == "月度免费额度" {
 			desc += " · 每月 1 日刷新"
 			resetTime = nextMonth.Format(time.RFC3339)
 		}
@@ -153,7 +151,8 @@ func buildQuotaResponse(body []byte) pluginapi.QuotaFetchResponse {
 		})
 	}
 	if len(buckets) > 0 {
-		resp.Groups = []pluginapi.QuotaGroup{{DisplayName: "积分构成", Buckets: buckets}}
+		// 置空 DisplayName 并移除重复 Summary，让客户端识别月度窗口并渲染三栏用量与预测面板
+		resp.Groups = []pluginapi.QuotaGroup{{Buckets: buckets}}
 	}
 	return resp
 }
