@@ -31,7 +31,7 @@ Xiaoyi OAuth 给 CLIProxyAPI（CPA）增加 `xiaoyiwork` 供应商：用华为�
 - **模型能力下发**：上下文窗口与最大输出随 `/v1/models` 下发，来源为 OpenRouter 公开模型目录（与小艺桌面端同源），6 小时缓存，失败回退内置表。
 - **标准协议**：OpenAI Chat Completions 输入/输出；流式补 `object`/`created`/`index`/唯一 `id`、合并 `tool_calls`、结束补 usage 与 `[DONE]`；非流式在插件内聚合；`/v1/responses` 由内核转换。
 - **思考档位**：模型声明 `low / medium / high`，允许关闭；`reasoning_effort` 透传云端，`reasoning_content` 保留。
-- **凭据管理**：登录成功立即落盘 `oauth/xiaoyiwork-<uid>.json`；access token 到期前自动经小艺云 `refresh-token` 换 UAT，businessCredential 失效时先换 UAT 再重试；账号备注、`disabled`、`excluded_models` 等宿主字段在刷新/重载后保留。
+- **凭据管理**：登录成功立即落盘 `oauth/xiaoyiwork-<uid>.json`；businessCredential 到期前 24 小时自动续期，续期时优先用现有 UAT 重建凭据，失败后再经小艺云 `refresh-token` 换 UAT 重试；账号备注、`disabled`、`excluded_models` 等宿主字段在刷新/重载后保留。
 - **额度卡片**：读取 billing `privilege/query`，按免费/赠送/购买/会员/补偿拆分积分，显示套餐与自然月刷新时间。
 - **空错误帧兜底**：`GLM-5.3-Flash` 在长结构化生成中可能被上游中断并返回 `data: {"error":{}}`；可选 `auto_fallback` 自动改用 `LLM-GLM5.3` 重跑（默认关闭）。
 
@@ -114,7 +114,7 @@ curl "http://127.0.0.1:8317/v1/models?client_version=0.171.0-alpha.13" \
 
 ## 排障
 
-- **401 `authFailed`**：插件保存的 businessCredential 已被新的登录/刷新替换或失效（常见于桌面端重新登录）。回 ECPA 点“开始登录”。
+- **401 `authFailed`**：插件保存的 businessCredential 已被新的登录/刷新替换或失效（常见于桌面端重新登录）。若业务凭据已过期且 refresh token 也无法续期，回 ECPA 点“开始登录”；重新登录前升级插件只能改善后续续期，不能复活已失效凭据。
 - **HTTP 402 `xiaoyiwork_quota_exhausted`**：小艺账号积分/权益不足（上游 111110）。额度卡会显示剩余积分；体验版免费额度每月 1 日 00:00 刷新，或充值后重试。
 - **502「上游返回空错误帧」**：`GLM-5.3-Flash` 在长结构化生成中可能跑到上千个 reasoning 帧后被上游中断，原始帧为 `data: {"error":{}}`。开启 `auto_fallback` 后非流式请求会自动改用 `LLM-GLM5.3`；流式不会中途换模型。
 - **502 `11115 server inner` / `11111 Cp server response error`**：上游模型侧错误，通常与并发或模型状态有关；`request-retry` 过高会把一次失败放大成大量 502 记录，建议 3–5。

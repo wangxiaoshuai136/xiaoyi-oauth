@@ -14,6 +14,8 @@ import (
 	"github.com/wangxiaoshuai136/xiaoyi-oauth/internal/xiaoyi"
 )
 
+const businessCredentialRefreshLead = 24 * time.Hour
+
 // authFilePayload is a self-contained credential: the cloud business
 // credential, its Huawei session tokens and the device identity.
 type authFilePayload struct {
@@ -170,6 +172,9 @@ func (p *Plugin) handleAuthRefresh(raw []byte) (any, error) {
 	ctx, cancel := context.WithTimeout(p.ctx, 30*time.Second)
 	defer cancel()
 	if err := p.refreshCloudAuth(ctx, &ra, false); err != nil {
+		if payload.BusinessValidUntil > 0 && payload.BusinessValidUntil <= time.Now().Unix() {
+			return nil, pluginabi.NewError("xiaoyiwork_sign_in_required", "小艺业务凭据已过期，现有 token 无法续期，请在 ECPA 重新登录", 401)
+		}
 		return nil, pluginabi.NewError("xiaoyiwork_refresh_failed", "凭据续期失败："+err.Error(), 502)
 	}
 	payload.BusinessCredential = ra.Auth.BusinessCredential
@@ -480,7 +485,7 @@ func mergeMissingPayloadFields(newest, stored authFilePayload) authFilePayload {
 func nextRefreshAfter(payload authFilePayload) time.Time {
 	now := time.Now()
 	if payload.BusinessValidUntil > 0 {
-		at := time.Unix(payload.BusinessValidUntil, 0).Add(-2 * time.Hour)
+		at := time.Unix(payload.BusinessValidUntil, 0).Add(-businessCredentialRefreshLead)
 		if at.After(now) {
 			return at
 		}

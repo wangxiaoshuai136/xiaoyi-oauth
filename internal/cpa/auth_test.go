@@ -49,6 +49,15 @@ func TestNextRefreshAfterUsesTokenExpiry(t *testing.T) {
 	}
 }
 
+func TestNextRefreshAfterRefreshesBusinessCredentialOneDayEarly(t *testing.T) {
+	exp := time.Now().Add(3 * 24 * time.Hour).Unix()
+	got := nextRefreshAfter(authFilePayload{BusinessValidUntil: exp})
+	want := time.Unix(exp, 0).Add(-24 * time.Hour)
+	if got.Sub(want).Abs() > time.Second {
+		t.Fatalf("expected refresh at %s, got %s", want, got)
+	}
+}
+
 func TestNextRefreshAfterExpiredTokenRefreshesImmediately(t *testing.T) {
 	got := nextRefreshAfter(authFilePayload{
 		AccessTokenExp: time.Now().Add(-time.Hour).UnixMilli(),

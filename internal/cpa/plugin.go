@@ -27,7 +27,7 @@ const (
 )
 
 // Version 是插件发布版本号，支持编译期通过 -ldflags -X 注入覆盖。
-var Version = "0.6.21"
+var Version = "0.6.22"
 
 // HostCallFunc invokes a host callback and returns its raw JSON envelope.
 type HostCallFunc func(method string, payload []byte) ([]byte, error)

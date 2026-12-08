@@ -164,22 +164,10 @@ func (p *Plugin) authForRequest(req rpcExecutorRequest) (requestAuth, error) {
 // refreshCloudAuth renews the UAT (when needed) and issues a new business
 // credential, so the plugin keeps working without the desktop app running.
 func (p *Plugin) refreshCloudAuth(ctx context.Context, auth *requestAuth, force bool) error {
-	if !force && auth.Auth.BusinessCredential != "" && auth.BusinessValidUntil > time.Now().Unix()+7200 {
+	if !force && auth.Auth.BusinessCredential != "" && auth.BusinessValidUntil > time.Now().Add(businessCredentialRefreshLead).Unix() {
 		return nil
 	}
-	if err := p.ensureAccessToken(ctx, auth, false); err != nil {
-		return err
-	}
-	credential, validUntil, err := xiaoyi.CreateBusinessCredential(ctx, auth.AccessToken, auth.UID, auth.DeviceID, auth.ClientID)
-	if err != nil && auth.RefreshToken != "" {
-		// The stored UAT can be rotated by another client while still looking
-		// valid locally; renew it once and retry the credential exchange.
-		if refreshErr := p.ensureAccessToken(ctx, auth, true); refreshErr != nil {
-			p.log("warn", fmt.Sprintf("小艺 UAT 续期失败 uid=%s: %v", auth.UID, refreshErr), nil)
-		} else {
-			credential, validUntil, err = xiaoyi.CreateBusinessCredential(ctx, auth.AccessToken, auth.UID, auth.DeviceID, auth.ClientID)
-		}
-	}
+	credential, validUntil, err := p.renewCloudCredential(ctx, auth)
 	if err != nil {
 		p.log("warn", fmt.Sprintf("小艺 businessCredential 续期失败 uid=%s client=%s: %v", auth.UID, auth.ClientID, err), nil)
 		return fmt.Errorf("创建 business credential 失败（uid=%q client=%q bvu=%d）：%w", auth.UID, auth.ClientID, auth.BusinessValidUntil, err)
@@ -194,6 +182,31 @@ func (p *Plugin) refreshCloudAuth(ctx context.Context, auth *requestAuth, force 
 	p.cloudMu.Unlock()
 	p.persistCloudCredential(auth)
 	return nil
+}
+
+// renewCloudCredential first tries the stored UAT even when its local expiry
+// has passed. The cloud may still accept it; refusing to try would make an
+// otherwise recoverable business credential depend on a refresh endpoint that
+// itself requires that business credential to remain valid.
+func (p *Plugin) renewCloudCredential(ctx context.Context, auth *requestAuth) (string, int64, error) {
+	var credential string
+	var validUntil int64
+	err := fmt.Errorf("凭据缺少 access token")
+	if strings.TrimSpace(auth.AccessToken) != "" {
+		credential, validUntil, err = xiaoyi.CreateBusinessCredential(ctx, auth.AccessToken, auth.UID, auth.DeviceID, auth.ClientID)
+	}
+	if err == nil {
+		return credential, validUntil, nil
+	}
+	if auth.RefreshToken == "" {
+		return "", 0, err
+	}
+	if refreshErr := p.ensureAccessToken(ctx, auth, true); refreshErr != nil {
+		p.log("warn", fmt.Sprintf("小艺 UAT 续期失败 uid=%s: %v", auth.UID, refreshErr), nil)
+		return "", 0, fmt.Errorf("使用现有 UAT 创建凭据失败：%v；刷新 UAT 失败：%w", err, refreshErr)
+	}
+	credential, validUntil, err = xiaoyi.CreateBusinessCredential(ctx, auth.AccessToken, auth.UID, auth.DeviceID, auth.ClientID)
+	return credential, validUntil, err
 }
 
 // ensureAccessToken renews the Xiaoyi UAT through the cloud refresh-token
