@@ -291,7 +291,7 @@ func (p *Plugin) handleExecutorExecute(raw []byte) (any, error) {
 		return nil, upstreamError(err)
 	}
 
-	trans := NewStreamTranslator(clientModel)
+	trans := NewStreamTranslator(upstreamModel)
 	if looksLikeSSE(body) {
 		frameErr := consumeSSE(body, trans)
 		if frameErr != nil {
@@ -299,7 +299,7 @@ func (p *Plugin) handleExecutorExecute(raw []byte) (any, error) {
 				p.log("warn", fmt.Sprintf("%s 返回空错误帧，自动回退到 %s 重试", upstreamModel, target), nil)
 				if fbPayload, encodeErr := withModel(payload, target); encodeErr == nil {
 					if fbBody, chatErr := p.doChat(ctx, &auth, fbPayload); chatErr == nil {
-						fbTrans := NewStreamTranslator(clientModel)
+						fbTrans := NewStreamTranslator(upstreamModel)
 						if fbErr := consumeSSE(fbBody, fbTrans); fbErr == nil {
 							trans, frameErr = fbTrans, nil
 						} else {
@@ -338,7 +338,7 @@ func (p *Plugin) handleExecutorExecuteStream(raw []byte) (any, error) {
 	if err != nil {
 		return nil, keyError(err)
 	}
-	_, clientModel, payload, err := p.prepareRequest(req)
+	upstreamModel, _, payload, err := p.prepareRequest(req)
 	if err != nil {
 		return nil, err
 	}
@@ -358,7 +358,7 @@ func (p *Plugin) handleExecutorExecuteStream(raw []byte) (any, error) {
 	go func() {
 		defer cancel()
 		defer body.Close()
-		trans := NewStreamTranslator(clientModel)
+		trans := NewStreamTranslator(upstreamModel)
 		if err := streamSSE(body, trans, func(frame []byte) error {
 			return p.emitStreamChunk(streamID, frame)
 		}); err != nil {
