@@ -15,8 +15,8 @@ import (
 )
 
 const (
-	// PluginID is the stable plugin and provider identifier.
-	PluginID = "xiaoyiwork"
+	PluginID  = "xiaoyiwork"
+	InstallID = "xiaoyiwork-oauth"
 	// PluginName is the display name used by management clients.
 	PluginName = "Xiaoyi OAuth"
 	// AuthEntryName is the OAuth provider entry shown on the sign-in card. The
@@ -27,7 +27,7 @@ const (
 )
 
 // Version 是插件发布版本号，支持编译期通过 -ldflags -X 注入覆盖。
-var Version = "0.6.23"
+var Version = "0.6.24"
 
 // HostCallFunc invokes a host callback and returns its raw JSON envelope.
 type HostCallFunc func(method string, payload []byte) ([]byte, error)

@@ -66,7 +66,7 @@ func (p *Plugin) handleAuthLoginStart(raw []byte) (any, error) {
 			if browser.Mode != "" {
 				p.log("info", "登录窗口: "+browser.Mode, nil)
 			}
-			launchURL = fmt.Sprintf("http://127.0.0.1:%d/v0/resource/plugins/%s/status?state=%s", xiaoyi.CallbackPort, PluginID, state)
+			launchURL = fmt.Sprintf("http://127.0.0.1:%d/v0/resource/plugins/%s/status?state=%s", xiaoyi.CallbackPort, InstallID, state)
 			message = "已打开独立登录窗口（临时浏览器资料）；二维码/短信/密码均可使用"
 		} else {
 			p.log("warn", "无法打开独立登录窗口，改由 ECPA 浏览器打开: "+err.Error(), nil)
@@ -93,7 +93,7 @@ func (p *Plugin) ensureLoginServer() error {
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc(xiaoyi.CallbackPath, p.handleOAuthCallback)
-	mux.HandleFunc("/v0/resource/plugins/"+PluginID+"/status", p.handleLoginStatusPage)
+	mux.HandleFunc("/v0/resource/plugins/"+InstallID+"/status", p.handleLoginStatusPage)
 	server := &http.Server{Handler: mux}
 	p.loginServer = server
 	go func() { _ = server.Serve(ln) }()
